@@ -13,7 +13,7 @@ export default async function ReportsPage() {
       .from("jobs")
       .select("status,client_rating,locations(name)")
       .eq("company_id", company.id);
-    jobs = data as typeof jobs ?? [];
+    jobs = (data ?? []) as unknown as typeof jobs;
   }
 
   const totalJobs = jobs.length;
