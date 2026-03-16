@@ -1,152 +1,202 @@
-import Link from "next/link"
-import Nav from "@/components/Nav"
-import { Check } from "lucide-react"
+import Link from "next/link";
+import { CheckCircle, ShieldCheck, ChevronRight } from "lucide-react";
 
-const tiers = [
+const plans = [
   {
     name: "Starter",
     price: "$0",
     period: "forever free",
-    description: "Perfect for solo cleaners getting started",
-    features: ["3 locations", "10 jobs/month", "Basic reports", "Before & after photos", "1 team member"],
-    cta: "Get Started",
-    ctaHref: "/dashboard",
-    highlight: false,
+    desc: "Perfect for small teams just getting started",
+    features: [
+      "3 locations",
+      "10 jobs per month",
+      "Before/after photo capture",
+      "GPS + timestamp verification",
+      "Basic client report portal",
+      "Email support",
+    ],
+    cta: "Get Started Free",
+    href: "/signup",
+    popular: false,
   },
   {
     name: "Professional",
     price: "$19",
     period: "per month",
-    description: "For growing cleaning businesses",
-    features: ["25 locations", "Unlimited jobs", "Client portals", "Branded reports", "Up to 10 team members", "GPS timestamps", "Digital sign-offs"],
-    cta: "Start Free Trial",
-    ctaHref: "/dashboard",
-    highlight: true,
-    badge: "Most Popular",
+    desc: "For growing cleaning businesses",
+    features: [
+      "25 locations",
+      "Unlimited jobs",
+      "Everything in Starter",
+      "Branded client reports",
+      "Client satisfaction dashboard",
+      "Cleaner performance metrics",
+      "Priority email support",
+    ],
+    cta: "Start 14-Day Trial",
+    href: "/signup?plan=pro",
+    popular: true,
   },
   {
     name: "Business",
     price: "$39",
     period: "per month",
-    description: "For established cleaning companies",
-    features: ["Unlimited locations", "Team management", "Advanced analytics", "Priority support", "Custom checklists", "Client notifications", "Export reports"],
-    cta: "Get Started",
-    ctaHref: "/dashboard",
-    highlight: false,
+    desc: "For established operations with teams",
+    features: [
+      "Unlimited locations",
+      "Unlimited jobs",
+      "Everything in Professional",
+      "Team management & roles",
+      "Advanced analytics",
+      "Dispute documentation export",
+      "Custom zone templates",
+      "Priority support",
+    ],
+    cta: "Start 14-Day Trial",
+    href: "/signup?plan=business",
+    popular: false,
   },
   {
     name: "Enterprise",
     price: "$79",
     period: "per month",
-    description: "For multi-branch operations",
-    features: ["Multi-branch management", "API access", "White-label branding", "Dedicated account manager", "SSO / SAML", "Custom integrations", "SLA guarantee"],
+    desc: "For multi-location franchises",
+    features: [
+      "Multi-branch management",
+      "Everything in Business",
+      "White-label reports",
+      "API access",
+      "Custom integrations",
+      "Dedicated account manager",
+      "SLA guarantee",
+      "Custom contracts",
+    ],
     cta: "Contact Sales",
-    ctaHref: "/dashboard",
-    highlight: false,
+    href: "/contact",
+    popular: false,
   },
-]
+];
 
 export default function PricingPage() {
   return (
     <div className="min-h-screen bg-white">
-      <Nav />
-
-      <section className="pt-32 pb-24 px-4 bg-gradient-to-b from-emerald-50 to-white">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center gap-2 bg-emerald-100 text-emerald-700 text-sm font-medium px-4 py-1.5 rounded-full mb-6">
-              <span className="w-2 h-2 bg-emerald-500 rounded-full"></span>
-              No hidden fees. Cancel anytime.
+      {/* Nav */}
+      <nav className="border-b border-gray-100 bg-white/95 backdrop-blur-sm sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <Link href="/" className="flex items-center gap-2">
+              <ShieldCheck className="w-7 h-7 text-emerald-600" />
+              <span className="text-xl font-bold text-gray-900">CleanCheck</span>
+            </Link>
+            <div className="flex items-center gap-4">
+              <Link href="/login" className="text-gray-600 hover:text-gray-900 text-sm">Sign In</Link>
+              <Link href="/signup" className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors">
+                Start Free
+              </Link>
             </div>
-            <h1 className="text-5xl font-extrabold text-gray-900 mb-4">Simple, Transparent Pricing</h1>
-            <p className="text-lg text-gray-500 max-w-xl mx-auto">
-              Start free and scale as your business grows. Every plan includes core CleanCheck features.
-            </p>
           </div>
+        </div>
+      </nav>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {tiers.map((tier) => (
-              <div
-                key={tier.name}
-                className={`relative rounded-2xl p-8 flex flex-col ${
-                  tier.highlight
-                    ? "bg-emerald-500 text-white shadow-2xl shadow-emerald-200 border-2 border-emerald-500"
-                    : "bg-white border-2 border-gray-200 hover:border-emerald-200 hover:shadow-lg transition-all"
+      {/* Header */}
+      <div className="bg-emerald-50 py-16 px-4 text-center">
+        <h1 className="text-4xl font-extrabold text-gray-900 mb-4">Simple, Honest Pricing</h1>
+        <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+          Start free and upgrade as your business grows. No surprise fees, no lock-in.
+        </p>
+      </div>
+
+      {/* Plans */}
+      <section className="py-16 px-4">
+        <div className="max-w-6xl mx-auto grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {plans.map((plan) => (
+            <div
+              key={plan.name}
+              className={`relative rounded-2xl border-2 p-6 flex flex-col ${
+                plan.popular
+                  ? "border-emerald-500 shadow-xl shadow-emerald-100"
+                  : "border-gray-200"
+              }`}
+            >
+              {plan.popular && (
+                <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-emerald-500 text-white text-xs px-4 py-1.5 rounded-full font-semibold whitespace-nowrap">
+                  Most Popular
+                </div>
+              )}
+              <div className="mb-6">
+                <h2 className="text-lg font-bold text-gray-900 mb-1">{plan.name}</h2>
+                <div className="flex items-end gap-1 mb-1">
+                  <span className="text-4xl font-black text-gray-900">{plan.price}</span>
+                  <span className="text-gray-400 text-sm pb-1">/{plan.period}</span>
+                </div>
+                <p className="text-sm text-gray-500">{plan.desc}</p>
+              </div>
+
+              <ul className="space-y-3 mb-8 flex-1">
+                {plan.features.map((feat) => (
+                  <li key={feat} className="flex items-start gap-2 text-sm">
+                    <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                    <span className="text-gray-600">{feat}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <Link
+                href={plan.href}
+                className={`w-full py-3 px-4 rounded-xl text-sm font-semibold text-center transition-colors inline-flex items-center justify-center gap-2 ${
+                  plan.popular
+                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                    : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                 }`}
               >
-                {tier.badge && (
-                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-teal-400 text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-wider">
-                    {tier.badge}
-                  </div>
-                )}
-
-                <div className="mb-6">
-                  <p className={`text-xs font-bold uppercase tracking-widest mb-2 ${tier.highlight ? "text-emerald-100" : "text-emerald-600"}`}>
-                    {tier.name}
-                  </p>
-                  <div className="flex items-baseline gap-1 mb-1">
-                    <span className={`text-5xl font-extrabold ${tier.highlight ? "text-white" : "text-gray-900"}`}>{tier.price}</span>
-                  </div>
-                  <p className={`text-sm mb-3 ${tier.highlight ? "text-emerald-200" : "text-gray-400"}`}>{tier.period}</p>
-                  <p className={`text-sm ${tier.highlight ? "text-emerald-100" : "text-gray-500"}`}>{tier.description}</p>
-                </div>
-
-                <ul className="space-y-3 mb-8 flex-1">
-                  {tier.features.map((feature) => (
-                    <li key={feature} className={`flex items-start gap-2.5 text-sm ${tier.highlight ? "text-emerald-50" : "text-gray-600"}`}>
-                      <Check className={`w-4 h-4 mt-0.5 shrink-0 ${tier.highlight ? "text-teal-300" : "text-emerald-500"}`} />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-
-                <Link
-                  href={tier.ctaHref}
-                  className={`block text-center py-3 rounded-xl font-semibold text-sm transition-all ${
-                    tier.highlight
-                      ? "bg-white text-emerald-600 hover:bg-emerald-50 font-bold"
-                      : "border-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50"
-                  }`}
-                >
-                  {tier.cta}
-                </Link>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-16 text-center">
-            <p className="text-gray-500 text-sm">
-              All plans include a 14-day free trial. No credit card required.{" "}
-              <Link href="/dashboard" className="text-emerald-600 font-medium hover:underline">
-                Start free today →
+                {plan.cta}
+                <ChevronRight className="w-4 h-4" />
               </Link>
-            </p>
-          </div>
+            </div>
+          ))}
         </div>
       </section>
 
+      {/* FAQ */}
       <section className="py-16 px-4 bg-gray-50">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl font-bold text-gray-900 mb-4">Frequently Asked Questions</h2>
-          <div className="grid md:grid-cols-2 gap-6 mt-10 text-left">
+        <div className="max-w-3xl mx-auto">
+          <h2 className="text-2xl font-bold text-gray-900 text-center mb-10">Frequently Asked Questions</h2>
+          <div className="space-y-6">
             {[
-              { q: "Can I switch plans anytime?", a: "Yes. Upgrade or downgrade at any time. Changes take effect at the next billing cycle." },
-              { q: "Is my data safe?", a: "All photos and data are encrypted at rest and in transit. We never share your data." },
-              { q: "What happens to my data if I cancel?", a: "You can export all your data before canceling. We keep it for 30 days after cancellation." },
-              { q: "Do you offer discounts for annual billing?", a: "Yes — pay annually and get 2 months free on any paid plan." },
-            ].map(({ q, a }) => (
-              <div key={q} className="bg-white rounded-2xl border border-gray-200 p-6">
-                <h3 className="font-semibold text-gray-900 mb-2">{q}</h3>
-                <p className="text-gray-500 text-sm">{a}</p>
+              {
+                q: "Do I need a credit card to start?",
+                a: "Nope. The Starter plan is completely free — no credit card required. Start using CleanCheck with up to 3 locations and 10 jobs per month, forever.",
+              },
+              {
+                q: "Can cleaners use it on their phones?",
+                a: "Absolutely. The cleaner portal is built mobile-first. Large touch targets, camera integration for photos, works on any smartphone browser — no app download needed.",
+              },
+              {
+                q: "What happens if a client disputes a job?",
+                a: "You'll have timestamped GPS-tagged before/after photos of every zone, a signed task checklist, and a digital signature from the client. That's ironclad documentation.",
+              },
+              {
+                q: "Can I upgrade or downgrade anytime?",
+                a: "Yes, change your plan at any time. Upgrades take effect immediately. Downgrades take effect at your next billing cycle.",
+              },
+            ].map((faq, i) => (
+              <div key={i} className="bg-white p-6 rounded-xl border border-gray-200">
+                <h3 className="font-semibold text-gray-900 mb-2">{faq.q}</h3>
+                <p className="text-gray-500 text-sm leading-relaxed">{faq.a}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <footer className="py-8 px-4 border-t border-gray-100 text-center text-sm text-gray-400">
-        © {new Date().getFullYear()} CleanCheck. All rights reserved.
-      </footer>
+      {/* CTA */}
+      <section className="py-16 px-4 bg-emerald-600 text-center">
+        <h2 className="text-3xl font-bold text-white mb-4">Start Protecting Your Business Today</h2>
+        <p className="text-emerald-100 mb-8">Free forever for small teams. No credit card required.</p>
+        <Link href="/signup" className="bg-white text-emerald-700 px-10 py-4 rounded-xl text-lg font-bold hover:bg-emerald-50 transition-colors inline-flex items-center gap-2">
+          Get Started Free <ChevronRight className="w-5 h-5" />
+        </Link>
+      </section>
     </div>
-  )
+  );
 }

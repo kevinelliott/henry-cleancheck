@@ -63,4 +63,6 @@ export interface ZoneCompletion {
   after_gps: { lat: number; lng: number } | null
   tasks_completed: string[]
   completed_at: string | null
+  rating: number | null
+  notes: string | null
 }

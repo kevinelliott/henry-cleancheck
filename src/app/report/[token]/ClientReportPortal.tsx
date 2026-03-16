@@ -9,6 +9,7 @@ import {
   MapPin,
   AlertTriangle,
   Camera,
+  MessageSquare,
 } from "lucide-react";
 
 interface Zone {
@@ -29,6 +30,8 @@ interface ZoneCompletion {
   after_gps: { lat: number; lng: number } | null;
   tasks_completed: string[];
   completed_at: string | null;
+  rating: number | null;
+  notes: string | null;
 }
 
 interface Job {
@@ -82,6 +85,7 @@ function BeforeAfterComparison({ before, after }: { before: string | null; after
         {["split", "before", "after"].map((tab) => (
           <button
             key={tab}
+            type="button"
             onClick={() => setActiveTab(tab as typeof activeTab)}
             className={`flex-1 py-2 text-xs font-medium transition-colors ${activeTab === tab ? "bg-white text-gray-900 shadow-sm" : "text-gray-400 hover:text-gray-600"}`}
           >
@@ -134,12 +138,16 @@ function BeforeAfterComparison({ before, after }: { before: string | null; after
 }
 
 export default function ClientReportPortal({ job, zones, completions, token }: Props) {
-  const [rating, setRating] = useState(job.client_rating ?? 0);
-  const [hoveredRating, setHoveredRating] = useState(0);
-  const [notes, setNotes] = useState(job.client_notes ?? "");
+  const [zoneReviews, setZoneReviews] = useState<Record<string, { rating: number, notes: string }>>(
+    completions.reduce((acc, c) => ({
+      ...acc,
+      [c.zone_id]: { rating: c.rating ?? 0, notes: c.notes ?? "" }
+    }), {} as Record<string, { rating: number, notes: string }>)
+  );
   const [signature, setSignature] = useState(job.client_signature ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(!!job.client_signed_at);
+  const [hoveredZoneRating, setHoveredZoneRating] = useState<Record<string, number>>({});
   const supabase = createClient();
 
   const completionMap = completions.reduce((acc, c) => ({ ...acc, [c.zone_id]: c }), {} as Record<string, ZoneCompletion>);
@@ -155,10 +163,25 @@ export default function ClientReportPortal({ job, zones, completions, token }: P
     if (!signature) return;
     setSubmitting(true);
 
-    const newStatus = rating <= 2 ? "disputed" : "reviewed";
+    // Update each zone completion
+    for (const zoneId in zoneReviews) {
+      const { rating, notes } = zoneReviews[zoneId];
+      const comp = completionMap[zoneId];
+      if (comp) {
+        await supabase.from("zone_completions").update({
+          rating: rating || null,
+          notes: notes || null
+        }).eq("id", comp.id);
+      }
+    }
+
+    // Calculate average rating
+    const ratings = Object.values(zoneReviews).map(r => r.rating).filter(r => r > 0);
+    const avgRating = ratings.length > 0 ? Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length) : 0;
+
+    const newStatus = avgRating <= 2 && avgRating > 0 ? "disputed" : "reviewed";
     await supabase.from("jobs").update({
-      client_rating: rating || null,
-      client_notes: notes || null,
+      client_rating: avgRating || null,
       client_signature: signature,
       client_signed_at: new Date().toISOString(),
       status: newStatus,
@@ -248,183 +271,175 @@ export default function ClientReportPortal({ job, zones, completions, token }: P
         </div>
 
         {/* Zone-by-zone review */}
-        <div>
-          <h2 className="font-semibold text-gray-900 mb-4 text-lg">Zone-by-Zone Evidence</h2>
-          <div className="space-y-6">
-            {zones.map((zone) => {
-              const comp = completionMap[zone.id];
-              const allTasksDone = zone.checklist.length === 0 || zone.checklist.every((t) => comp?.tasks_completed?.includes(t));
-              return (
-                <div key={zone.id} className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-                  <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-                    <h3 className="font-semibold text-gray-900">{zone.name}</h3>
-                    <div className="flex items-center gap-2">
-                      {comp?.before_photo_url && comp?.after_photo_url ? (
-                        <span className="flex items-center gap-1 text-emerald-600 text-xs font-medium">
-                          <CheckCircle className="w-3.5 h-3.5" /> Photos verified
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 text-red-400 text-xs font-medium">
-                          <AlertTriangle className="w-3.5 h-3.5" /> Missing photos
-                        </span>
+        <form onSubmit={submitReview} className="space-y-8">
+          <div>
+            <h2 className="font-semibold text-gray-900 mb-4 text-lg">Zone-by-Zone Evidence & Review</h2>
+            <div className="space-y-6">
+              {zones.map((zone) => {
+                const comp = completionMap[zone.id];
+                const allTasksDone = zone.checklist.length === 0 || zone.checklist.every((t) => comp?.tasks_completed?.includes(t));
+                const review = zoneReviews[zone.id] || { rating: 0, notes: "" };
+
+                return (
+                  <div key={zone.id} className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
+                    <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                      <h3 className="font-semibold text-gray-900">{zone.name}</h3>
+                      <div className="flex items-center gap-2">
+                        {comp?.before_photo_url && comp?.after_photo_url ? (
+                          <span className="flex items-center gap-1 text-emerald-600 text-xs font-medium bg-emerald-50 px-2 py-1 rounded-full border border-emerald-100">
+                            <CheckCircle className="w-3.5 h-3.5" /> Photos verified
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1 text-red-400 text-xs font-medium bg-red-50 px-2 py-1 rounded-full border border-red-100">
+                            <AlertTriangle className="w-3.5 h-3.5" /> Missing photos
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-6">
+                      <BeforeAfterComparison before={comp?.before_photo_url ?? null} after={comp?.after_photo_url ?? null} />
+
+                      {/* Timestamps & GPS */}
+                      <div className="flex flex-wrap gap-4 mt-4 py-3 border-y border-gray-50">
+                        {(comp?.before_photo_at || comp?.after_photo_at) && (
+                          <div className="flex items-center gap-1.5 text-xs text-gray-400">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>Verified Timestamps</span>
+                          </div>
+                        )}
+                        {(comp?.before_gps || comp?.after_gps) && (
+                          <div className="flex items-center gap-1.5 text-xs text-gray-400">
+                            <MapPin className="w-3.5 h-3.5" />
+                            <span>GPS Verified Location</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Task checklist */}
+                      {zone.checklist.length > 0 && (
+                        <div className="mt-4 pb-4 border-b border-gray-50">
+                          <p className="text-xs font-medium text-gray-500 mb-2 flex items-center justify-between">
+                            <span>Tasks</span>
+                            <span className={allTasksDone ? "text-emerald-600" : "text-yellow-600"}>
+                              {comp?.tasks_completed?.length ?? 0}/{zone.checklist.length} completed
+                            </span>
+                          </p>
+                          <div className="grid sm:grid-cols-2 gap-1.5">
+                            {zone.checklist.map((task) => {
+                              const done = comp?.tasks_completed?.includes(task) ?? false;
+                              return (
+                                <div key={task} className={`flex items-center gap-2 text-xs ${done ? "text-emerald-700" : "text-gray-400 line-through"}`}>
+                                  <CheckCircle className={`w-3.5 h-3.5 shrink-0 ${done ? "text-emerald-500" : "text-gray-200"}`} />
+                                  {task}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
                       )}
+
+                      {/* Zone Rating & Notes */}
+                      <div className="mt-6 pt-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                          <div>
+                            <h4 className="text-sm font-semibold text-gray-900">Quality Rating</h4>
+                            <p className="text-xs text-gray-500">How would you rate the cleaning of this zone?</p>
+                          </div>
+                          <div className="flex gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                disabled={submitted}
+                                onMouseEnter={() => !submitted && setHoveredZoneRating(prev => ({ ...prev, [zone.id]: star }))}
+                                onMouseLeave={() => !submitted && setHoveredZoneRating(prev => ({ ...prev, [zone.id]: 0 }))}
+                                onClick={() => setZoneReviews(prev => ({
+                                  ...prev,
+                                  [zone.id]: { ...prev[zone.id], rating: star }
+                                }))}
+                                className={`transition-transform ${!submitted ? "hover:scale-110 active:scale-95" : ""}`}
+                              >
+                                <Star
+                                  className={`w-6 h-6 transition-colors ${
+                                    star <= (hoveredZoneRating[zone.id] || review.rating)
+                                      ? "fill-yellow-400 text-yellow-400"
+                                      : "text-gray-200"
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="relative">
+                          <MessageSquare className="absolute top-3 left-3 w-4 h-4 text-gray-400" />
+                          <textarea
+                            disabled={submitted}
+                            value={review.notes}
+                            onChange={(e) => setZoneReviews(prev => ({
+                              ...prev,
+                              [zone.id]: { ...prev[zone.id], notes: e.target.value }
+                            }))}
+                            placeholder="Add specific notes or feedback for this zone..."
+                            rows={2}
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none disabled:opacity-70"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
-
-                  <div className="p-6">
-                    <BeforeAfterComparison before={comp?.before_photo_url ?? null} after={comp?.after_photo_url ?? null} />
-
-                    {/* Timestamps */}
-                    {(comp?.before_photo_at || comp?.after_photo_at) && (
-                      <div className="grid grid-cols-2 gap-4 mt-4 text-xs text-gray-400">
-                        <div>
-                          <span className="font-medium text-gray-500">Before taken:</span><br />
-                          {formatDate(comp.before_photo_at)}
-                        </div>
-                        <div>
-                          <span className="font-medium text-gray-500">After taken:</span><br />
-                          {formatDate(comp.after_photo_at)}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* GPS */}
-                    {(comp?.before_gps || comp?.after_gps) && (
-                      <div className="mt-3 flex items-center gap-1.5 text-xs text-gray-400">
-                        <MapPin className="w-3.5 h-3.5" />
-                        GPS verified location
-                        {comp.before_gps && <span className="text-gray-300">({comp.before_gps.lat.toFixed(4)}, {comp.before_gps.lng.toFixed(4)})</span>}
-                      </div>
-                    )}
-
-                    {/* Task checklist */}
-                    {zone.checklist.length > 0 && (
-                      <div className="mt-4">
-                        <p className="text-xs font-medium text-gray-500 mb-2 flex items-center justify-between">
-                          <span>Tasks</span>
-                          <span className={allTasksDone ? "text-emerald-600" : "text-yellow-600"}>
-                            {comp?.tasks_completed?.length ?? 0}/{zone.checklist.length} completed
-                          </span>
-                        </p>
-                        <div className="grid sm:grid-cols-2 gap-1.5">
-                          {zone.checklist.map((task) => {
-                            const done = comp?.tasks_completed?.includes(task) ?? false;
-                            return (
-                              <div key={task} className={`flex items-center gap-2 text-xs ${done ? "text-emerald-700" : "text-gray-400 line-through"}`}>
-                                <CheckCircle className={`w-3.5 h-3.5 shrink-0 ${done ? "text-emerald-500" : "text-gray-200"}`} />
-                                {task}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* Client Review Form */}
-        {submitted ? (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-6 text-center">
-            <CheckCircle className="w-10 h-10 text-emerald-600 mx-auto mb-3" />
-            <h2 className="font-bold text-gray-900 text-lg mb-1">Thank you for your review!</h2>
-            <p className="text-gray-500 text-sm mb-3">Your feedback has been recorded.</p>
-            {job.client_rating && (
-              <div className="flex justify-center gap-1">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Star key={i} className={`w-5 h-5 ${i < job.client_rating! ? "fill-yellow-400 text-yellow-400" : "text-gray-200"}`} />
-                ))}
+          {/* Final Sign-off */}
+          {submitted ? (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-8 text-center shadow-sm">
+              <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto mb-4" />
+              <h2 className="font-bold text-gray-900 text-xl mb-2">Report Reviewed & Signed</h2>
+              <p className="text-gray-500 text-sm mb-4">Your feedback has been submitted successfully.</p>
+              <div className="inline-flex items-center gap-2 bg-white border border-emerald-100 px-4 py-2 rounded-full text-sm font-medium text-emerald-700">
+                <ShieldCheck className="w-4 h-4" /> Digital Sign-off: {signature}
               </div>
-            )}
-          </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-gray-200 p-6">
-            <h2 className="font-semibold text-gray-900 mb-1">Your Review</h2>
-            <p className="text-sm text-gray-400 mb-6">How satisfied are you with today&apos;s cleaning?</p>
-            <form onSubmit={submitReview} className="space-y-6">
-              {/* Star rating */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-3">Overall Rating</label>
-                <div className="flex gap-2">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onMouseEnter={() => setHoveredRating(star)}
-                      onMouseLeave={() => setHoveredRating(0)}
-                      onClick={() => setRating(star)}
-                      className="transition-transform hover:scale-110 active:scale-95"
-                    >
-                      <Star
-                        className={`w-8 h-8 transition-colors ${
-                          star <= (hoveredRating || rating)
-                            ? "fill-yellow-400 text-yellow-400"
-                            : "text-gray-200"
-                        }`}
-                      />
-                    </button>
-                  ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border-2 border-emerald-500 p-8 shadow-xl shadow-emerald-100 relative overflow-hidden">
+              <div className="absolute top-0 right-0 bg-emerald-500 text-white text-[10px] font-bold px-3 py-1 rounded-bl-xl uppercase tracking-widest">Digital Sign-off</div>
+              <h2 className="font-bold text-gray-900 text-lg mb-2">Final Confirmation</h2>
+              <p className="text-sm text-gray-500 mb-6">Type your name below to complete the review and sign off on this cleaning report.</p>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Your Full Name</label>
+                  <input
+                    value={signature}
+                    onChange={(e) => setSignature(e.target.value)}
+                    required
+                    placeholder="Signature (Full Legal Name)"
+                    className="w-full border-2 border-gray-100 rounded-xl px-4 py-4 text-base font-medium focus:outline-none focus:border-emerald-500 transition-colors"
+                  />
                 </div>
-                {rating > 0 && (
-                  <p className="text-sm text-gray-500 mt-2">
-                    {rating === 5 ? "Excellent!" : rating === 4 ? "Very Good" : rating === 3 ? "Good" : rating === 2 ? "Fair" : "Poor"}
-                  </p>
-                )}
-              </div>
 
-              {/* Notes */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Notes (optional)</label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Any comments about the cleaning quality..."
-                  rows={3}
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
-                />
-              </div>
+                <button
+                  type="submit"
+                  disabled={!signature || submitting}
+                  className="w-full bg-emerald-500 text-white py-4 rounded-xl font-bold text-lg hover:bg-emerald-600 disabled:opacity-60 transition-all shadow-lg shadow-emerald-200 active:scale-[0.98]"
+                >
+                  {submitting ? "Processing..." : "Submit Review & Sign Off"}
+                </button>
 
-              {/* Signature */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Your name (digital sign-off)
-                </label>
-                <input
-                  value={signature}
-                  onChange={(e) => setSignature(e.target.value)}
-                  required
-                  placeholder="Type your full name to sign off"
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-                <p className="text-xs text-gray-400 mt-1.5">
-                  Your signature confirms you have reviewed the cleaning report.
+                <p className="text-[10px] text-gray-400 text-center uppercase tracking-widest mt-4">
+                  Signing this report confirms your inspection of the work documented above.
                 </p>
               </div>
-
-              {rating <= 2 && rating > 0 && (
-                <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
-                  <p className="text-red-700 text-sm">This low rating will flag the job as disputed for review.</p>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={!signature || submitting}
-                className="w-full bg-emerald-600 text-white py-4 rounded-xl font-bold hover:bg-emerald-700 disabled:opacity-60 transition-colors"
-              >
-                {submitting ? "Submitting..." : "Submit Review & Sign Off"}
-              </button>
-            </form>
-          </div>
-        )}
+            </div>
+          )}
+        </form>
       </div>
 
-      <footer className="text-center py-8 text-xs text-gray-300">
-        Verified cleaning report powered by CleanCheck
+      <footer className="text-center py-12 text-xs text-gray-300">
+        Verified cleaning report powered by CleanCheck • {new Date().getFullYear()}
       </footer>
     </div>
   );
