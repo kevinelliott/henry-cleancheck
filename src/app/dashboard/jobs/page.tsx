@@ -56,7 +56,7 @@ export default function JobsPage() {
       supabase.from("cleaners").select("id,name").eq("company_id", comp.id).order("name"),
     ]);
 
-    setJobs(jobData as Job[] ?? []);
+    setJobs(jobData as unknown as Job[] ?? []);
     setLocations(locData ?? []);
     setCleaners(cleanerData ?? []);
     setLoading(false);
